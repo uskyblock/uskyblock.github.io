@@ -20,53 +20,44 @@ jobs:
   build:
     if: github.repository_owner == 'uskyblock'
     runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: site-src/docs
     steps:
-      - name: Checkout homepage repository
-        uses: actions/checkout@v7
-
-      - name: Checkout docs source repository
+      # The site's source is docs/ in the plugin repository. It reads the plugin's files and the release tags at build
+      # time and dates its sitemap from the history, so the checkout needs all of it.
+      - name: Checkout the site source
         uses: actions/checkout@v7
         with:
           repository: uskyblock/uSkyBlock
           ref: master
-          path: docs-src
+          path: site-src
+          fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup Python
-        uses: actions/setup-python@v7
+      - name: Node.js
+        uses: actions/setup-node@v7
         with:
-          python-version: '3.12'
-          cache: 'pip'
-          cache-dependency-path: docs-src/docs/requirements-docs.txt
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: site-src/docs/package-lock.json
 
-      - name: Install docs dependencies
-        run: pip install -r docs-src/docs/requirements-docs.txt
+      - name: Install the pinned site toolchain
+        run: npm ci
+
+      - name: Build the site
+        run: npm run build
+
+      - name: Check the build's links, anchors and placeholders
+        run: npm run check-links
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
 
-      - name: Assemble homepage
-        run: |
-          rm -rf dist
-          mkdir -p dist
-          cp index.html styles.css robots.txt sitemap.xml sitemap-home.xml dist/
-          cp -R assets dist/assets
-          cp -R redirects/. dist/
-          cp -R pages/. dist/
-          touch dist/.nojekyll
-
-      - name: Patch docs site URL for canonical homepage
-        run: |
-          sed -i 's|^site_url: .*|site_url: https://uskyblock.org/docs/|' docs-src/docs/mkdocs.yml
-
-      - name: Build docs into /docs
-        run: |
-          mkdocs build --strict -f docs-src/docs/mkdocs.yml --site-dir "$GITHUB_WORKSPACE/dist/docs"
-
       - name: Upload pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: site-src/docs/dist
 
   deploy:
     if: github.repository_owner == 'uskyblock' && github.ref == 'refs/heads/main'
