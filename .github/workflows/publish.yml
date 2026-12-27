@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
   repository_dispatch:
     types: [ docs-updated ]
+  # Weekly, so the download count stays current in weeks without a change to the site.
+  schedule:
+    - cron: '17 4 * * 1'
 
 permissions:
   contents: read
@@ -47,6 +50,9 @@ jobs:
 
       - name: Build the site
         run: npm run build
+        env:
+          # The download count asks GitHub's API for the release downloads; the token raises its rate limit.
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Check the build's links, anchors and placeholders
         run: npm run check-links
